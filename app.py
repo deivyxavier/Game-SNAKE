@@ -1137,12 +1137,14 @@ function draw() {
 
 restartGame();
 
+
 </script>
 
 </body>
 </html>
 """
 
+# Exibe o jogo no Streamlit
 components.html(
     html,
     height=790,
@@ -1154,10 +1156,3 @@ st.markdown("""
     SNAKE 3D • MOBILE EDITION • PYTHON + STREAMLIT + JAVASCRIPT
 </div>
 """, unsafe_allow_html=True)
-"""
-
-components.html(
-    html,
-    height=790,
-    scrolling=False
-)
