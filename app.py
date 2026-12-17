@@ -1,49 +1,50 @@
-    mesh.position.set(THREE.MathUtils.lerp(a.x,b.x,alpha), 0.49 + Math.sin(now*0.006 - i*0.45)*0.018, THREE.MathUtils.lerp(a.z,b.z,alpha));
-    const taper = Math.max(0.72, 1 - i * 0.006);
-    mesh.scale.set(taper, 0.78*taper, taper);
-  }
-}
-function renderScene(now, alpha) {
-  renderSnake(alpha, now);
-  if (fruitGroup) {
-    fruitGroup.rotation.y = now * 0.0009;
-    fruitGroup.position.y = 0.72 + Math.sin(now * 0.0035) * 0.10;
-    if (fruitLight) fruitLight.intensity = 2.8 + Math.sin(now * 0.005) * 0.65;
-  }
-  crystals.forEach((c, i) => { c.rotation.y = now * 0.0005 + i; c.position.y = 0.82 + Math.sin(now*0.0018+i)*0.12; });
-  particles.rotation.y = Math.sin(now * 0.00015) * 0.08;
-  renderer.render(scene, camera);
-}
-function resize() {
-  const w = Math.max(300, canvas.clientWidth);
-  const h = Math.max(220, canvas.clientHeight);
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-}
-const resizeObserver = new ResizeObserver(resize);
-resizeObserver.observe(canvas);
-resize();
+import streamlit as st
+import streamlit.components.v1 as components
 
-function animate(now) {
-  requestAnimationFrame(animate);
-  if (!gameOver && now - lastTick >= getInterval()) {
-    gameStep();
-    lastTick = now;
-  }
-  const alpha = gameOver ? 1 : Math.min(1, (now - lastTick) / getInterval());
-  renderScene(now, alpha);
-}
-
-resetGame();
-requestAnimationFrame(animate);
-</script>
-</body>
-</html>'''
-
-components.html(GAME_HTML, height=990, scrolling=False)
+st.set_page_config(
+    page_title="Lenda das Cobrinhas | Jardim Celestial",
+    page_icon="🐍",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
 
 st.markdown(
-    "<div style='text-align:center;color:#91bcb7;font:10px Georgia,serif;letter-spacing:.13em;padding:0 0 8px;'>UMA PEQUENA AVENTURA EM UM JARDIM ENCANTADO</div>",
+    """
+    <style>
+      html, body, [data-testid="stAppViewContainer"] {
+        background: radial-gradient(circle at 50% 0%, #173b4b 0%, #0b1c2b 52%, #07121f 100%);
+      }
+      [data-testid="stHeader"], footer, #MainMenu { visibility: hidden; }
+      .block-container { max-width: 1180px; padding: .55rem .7rem 0; }
+    </style>
+    """,
     unsafe_allow_html=True,
 )
+
+st.markdown(
+    """
+    <div style="text-align:center; padding: 4px 0 10px;">
+      <div style="letter-spacing:.32em; text-transform:uppercase; font: 11px Georgia,serif; color:#9ed8d3;">
+        aventura • magia • jardim celestial
+      </div>
+      <h1 style="margin:5px 0 0; color:#f4e6bf; font: 700 clamp(25px,4vw,38px) Georgia,serif; text-shadow:0 2px 16px #77d9d077;">
+        A LENDA DAS COBRINHAS
+      </h1>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+GAME_HTML = r'''<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+  :root {
+    --gold: #e9cf91;
+    --gold-light: #fff0c9;
+    --aqua: #9ce6df;
+    --ink: #102536;
+    --panel: rgba(14, 35, 51, .94);
+  }
