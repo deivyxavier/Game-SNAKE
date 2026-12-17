@@ -579,7 +579,3 @@ st.markdown(
 unsafe_allow_html=True,
 )
 
-### Para rodar:
-Salve esse código como `app.py` e execute no terminal:
-```bash
-streamlit run app.py
