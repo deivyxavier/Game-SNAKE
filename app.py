@@ -1,6 +1,6 @@
 import streamlit as st
 import streamlit.components.v1 as components
-
+import base64
 
 st.set_page_config(
     page_title="Lenda das Cobrinhas | Jardim Celestial",
@@ -9,32 +9,26 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-st.markdown(
-    """
-    <style>
-      html, body, [data-testid="stAppViewContainer"] {
-        background: radial-gradient(circle at 50% 0%, #173b4b 0%, #0b1c2b 52%, #07121f 100%);
-      }
-      [data-testid="stHeader"], footer, #MainMenu { visibility: hidden; }
-      .block-container { max-width: 1180px; padding: 0.35rem 0.7rem 0; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+st.markdown("""
+<style>
+  html, body, [data-testid="stAppViewContainer"] {
+    background: radial-gradient(circle at 50% 0%, #173b4b 0%, #0b1c2b 52%, #07121f 100%);
+  }
+  [data-testid="stHeader"], footer, #MainMenu { visibility: hidden; }
+  .block-container { max-width: 1180px; padding: 0.35rem 0.7rem 0; }
+</style>
+""", unsafe_allow_html=True)
 
-st.markdown(
-    """
-    <div style="text-align:center;padding:4px 0 8px">
-      <div style="letter-spacing:.32em;text-transform:uppercase;font:11px Georgia,serif;color:#9ed8d3">
-        aventura • magia • jardim celestial
-      </div>
-      <h1 style="margin:5px 0;color:#f4e6bf;font:700 clamp(25px,4vw,38px) Georgia,serif;text-shadow:0 2px 16px #77d9d077">
-        A LENDA DAS COBRINHAS
-      </h1>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+st.markdown("""
+<div style="text-align:center;padding:4px 0 8px">
+  <div style="letter-spacing:.32em;text-transform:uppercase;font:11px Georgia,serif;color:#9ed8d3">
+    aventura • magia • jardim celestial
+  </div>
+  <h1 style="margin:5px 0;color:#f4e6bf;font:700 clamp(25px,4vw,38px) Georgia,serif;text-shadow:0 2px 16px #77d9d077">
+    A LENDA DAS COBRINHAS
+  </h1>
+</div>
+""", unsafe_allow_html=True)
 
 GAME_HTML = r"""<!DOCTYPE html>
 <html lang="pt-BR">
@@ -46,7 +40,7 @@ GAME_HTML = r"""<!DOCTYPE html>
     html, body { margin: 0; background: transparent; color: #f5ebd4; font-family: Georgia, serif; overflow: hidden; }
     .shell { max-width: 1100px; margin: 0 auto; padding: 7px 8px 10px; }
     .panel {
-      position: relative; border: 1px solid #e8cd8fb8; border-radius: 17px;
+      border: 1px solid #e8cd8fb8; border-radius: 17px;
       background: linear-gradient(135deg,#1c3d4bf5,#0a1b2bfA 60%,#142e3bf5);
       box-shadow: 0 12px 34px #0008,inset 0 0 28px #8edbd20d;
       padding: 10px;
@@ -105,186 +99,121 @@ GAME_HTML = r"""<!DOCTYPE html>
           <button class="right" id="right">▶</button>
         </div>
       </div>
-      <div class="hint">DESLIZE O DEDO OU USE AS SETAS NO CELULAR · MOUSE APONTANDO NA PISTA<br>TECLADO: SETAS / WASD · A: TROCAR COR · B: REINICIAR</div>
+      <div class="hint">DESLIZE O DEDO OU USE AS SETAS NO CELULAR · MOUSE GUIA A COBRINHA<br>TECLADO: SETAS / WASD · A: TROCAR COR · B: REINICIAR</div>
     </div>
   </div>
 
-  <script type="module">
-    import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
-
+  <script>
     const canvas = document.getElementById("scene");
-    const COLS = 18, ROWS = 14, CELL = 1;
-    let renderer;
-    try {
-      renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false});
-    } catch (error) {
-      document.querySelector(".arena").innerHTML = "<div style='padding:40px;text-align:center'>Não foi possível iniciar o WebGL.</div>";
-      throw error;
-    }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const ctx = canvas.getContext("2d");
+    const COLS = 18, ROWS = 14;
+    const palette = ["#62d5ae","#70bce9","#e88bb9","#e9bf70","#b59aee","#73d8d8","#e8d77b"];
+    let paletteIndex = 0, snakeColor = palette[0];
+    let snake, direction, nextDirection, fruit, score, ended, started;
+    let lastStep = performance.now(), swipeStart = null, mouseTarget = null;
+    let stars = [];
+    const character = new Image();
+    character.src = "__CHARACTER_DATA_URI__";
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b2231);
-    scene.fog = new THREE.Fog(0x0b2231,24,48);
-    const camera = new THREE.PerspectiveCamera(42,1,0.1,100);
-    camera.position.set(0,16,14);
-    camera.lookAt(0,0,0);
-
-    scene.add(new THREE.HemisphereLight(0xc9f3ef,0x172638,1.8));
-    const key = new THREE.DirectionalLight(0xffe6b5,2.4);
-    key.position.set(-8,17,10);
-    key.castShadow = true;
-    scene.add(key);
-
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(24,20),new THREE.MeshStandardMaterial({color:0x102b3a,roughness:.8}));
-    floor.rotation.x = -Math.PI/2;
-    floor.position.y = -.18;
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    const tileA = new THREE.MeshStandardMaterial({color:0x254657,roughness:.75});
-    const tileB = new THREE.MeshStandardMaterial({color:0x1b394a,roughness:.75});
-    const tileGeo = new THREE.BoxGeometry(.96,.22,.96);
-    for(let z=0;z<ROWS;z++) for(let x=0;x<COLS;x++){
-      const tile = new THREE.Mesh(tileGeo,(x+z)%2?tileA:tileB);
-      tile.position.set((x-(COLS-1)/2)*CELL,-.04,(z-(ROWS-1)/2)*CELL);
-      tile.receiveShadow = true;
-      scene.add(tile);
+    for (let i = 0; i < 55; i++) {
+      stars.push({x:Math.random(),y:Math.random(),r:.4+Math.random()*1.3,a:.15+Math.random()*.55});
     }
 
-    function rail(x,z,sx,sz){
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx,.2,sz),new THREE.MeshStandardMaterial({color:0x284b58,metalness:.5,roughness:.4}));
-      mesh.position.set(x,.02,z); mesh.castShadow=true; scene.add(mesh);
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
     }
-    rail(0,-7.55,19.1,.18); rail(0,7.55,19.1,.18); rail(-9.55,0,.18,15.2); rail(9.55,0,.18,15.2);
+    new ResizeObserver(resize).observe(canvas);
 
-    const palette=[0x62d5ae,0x70bce9,0xe88bb9,0xe9bf70,0xb59aee,0x73d8d8,0xe8d77b];
-    let paletteIndex=0;
-    const snakeMat=new THREE.MeshPhysicalMaterial({color:palette[0],roughness:.25,metalness:.16,clearcoat:.85});
-    const bodyGeo=new THREE.SphereGeometry(.53,24,18);
-    const head=new THREE.Mesh(new THREE.SphereGeometry(.58,32,24),snakeMat);
-    head.scale.set(1.03,.80,1); head.castShadow=true; scene.add(head);
-
-    const eyeMat=new THREE.MeshStandardMaterial({color:0xfff7e8});
-    const pupilMat=new THREE.MeshStandardMaterial({color:0x142433});
-    for(const x of [-.205,.205]){
-      const eye=new THREE.Mesh(new THREE.SphereGeometry(.105,16,12),eyeMat);
-      eye.position.set(x,.105,.43); head.add(eye);
-      const pupil=new THREE.Mesh(new THREE.SphereGeometry(.052,14,10),pupilMat);
-      pupil.position.set(x+.012,.105,.515); head.add(pupil);
-    }
-
-    const bowMat=new THREE.MeshPhysicalMaterial({color:0xf28fbd,roughness:.22,clearcoat:1});
-    for(const side of [-1,1]){
-      const bow=new THREE.Mesh(new THREE.SphereGeometry(.18,20,14),bowMat);
-      bow.scale.set(1.35,.55,1.2); bow.position.set(side*.25,.43,-.12); bow.castShadow=true; head.add(bow);
-    }
-    const bowKnot=new THREE.Mesh(new THREE.SphereGeometry(.09,16,12),new THREE.MeshStandardMaterial({color:0xffdce9}));
-    bowKnot.position.set(0,.43,-.12); head.add(bowKnot);
-
-    const bodyMeshes=[];
-    function syncBodies(){
-      while(bodyMeshes.length<snake.length-1){
-        const mesh=new THREE.Mesh(bodyGeo,snakeMat); mesh.scale.set(1,.78,1); mesh.castShadow=true; scene.add(mesh); bodyMeshes.push(mesh);
-      }
-      while(bodyMeshes.length>snake.length-1) scene.remove(bodyMeshes.pop());
-    }
-
-    let fruitGroup=null,fruitLight=null,fruitData=null;
-    function makeFruit(){
+    function placeFruit() {
       let p;
-      do{p={x:Math.floor(Math.random()*COLS),z:Math.floor(Math.random()*ROWS)}}while(snake.some(s=>s.x===p.x&&s.z===p.z));
-      const colors=[0xff6379,0xffb04d,0xf4dc62,0xb795ff,0x67dce2,0xf28fbd];
-      const color=colors[Math.floor(Math.random()*colors.length)];
-      fruitData={...p,color};
-      if(fruitGroup)scene.remove(fruitGroup);
-      if(fruitLight)scene.remove(fruitLight);
-      fruitGroup=new THREE.Group();
-      const fruit=new THREE.Mesh(new THREE.IcosahedronGeometry(.37,0),new THREE.MeshPhysicalMaterial({color,emissive:color,emissiveIntensity:.22,roughness:.2,clearcoat:1}));
-      fruit.castShadow=true; fruitGroup.add(fruit);
-      const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.20,8),new THREE.MeshStandardMaterial({color:0x815b3a}));
-      stem.position.y=.34; fruitGroup.add(stem);
-      const wx=(p.x-(COLS-1)/2)*CELL,wz=(p.z-(ROWS-1)/2)*CELL;
-      fruitGroup.position.set(wx,.72,wz); scene.add(fruitGroup);
-      fruitLight=new THREE.PointLight(color,3.2,3.5); fruitLight.position.set(wx,1,wz); scene.add(fruitLight);
+      do {
+        p = {x:Math.floor(Math.random()*COLS),y:Math.floor(Math.random()*ROWS)};
+      } while (snake.some(s => s.x === p.x && s.y === p.y));
+      fruit = p;
     }
 
-    let snake=[],previousSnake=[],direction={x:1,z:0},nextDirection={x:1,z:0};
-    let score=0,ended=false,lastTick=performance.now(),mouseTarget=null,swipeStart=null;
-    function world(p){return{x:(p.x-(COLS-1)/2)*CELL,z:(p.z-(ROWS-1)/2)*CELL}}
-    function interval(){return Math.max(78,215-(snake.length-3)*4.2)}
-    function hud(){
-      document.getElementById("score").textContent=score;
-      document.getElementById("fruitCount").textContent=score;
-      document.getElementById("speed").textContent=(215/interval()).toFixed(1)+"×";
+    function reset() {
+      snake = [{x:4,y:7},{x:3,y:7},{x:2,y:7}];
+      direction = {x:1,y:0};
+      nextDirection = {x:1,y:0};
+      score = 0;
+      ended = false;
+      started = false;
+      mouseTarget = null;
+      placeFruit();
+      document.getElementById("gameOver").style.display = "none";
+      updateHud();
+      lastStep = performance.now();
     }
-    function setDirection(x,z){
-      if(ended)return;
-      if(x===-direction.x&&z===-direction.z)return;
-      if(x===-nextDirection.x&&z===-nextDirection.z)return;
-      nextDirection={x,z};
+
+    function updateHud() {
+      const interval = getInterval();
+      document.getElementById("score").textContent = score;
+      document.getElementById("fruitCount").textContent = score;
+      document.getElementById("speed").textContent = (215/interval).toFixed(1)+"×";
     }
-    function reset(){
-      snake=[{x:4,z:7},{x:3,z:7},{x:2,z:7}];
-      previousSnake=snake.map(p=>({...p}));
-      direction={x:1,z:0};nextDirection={x:1,z:0};score=0;ended=false;mouseTarget=null;
-      document.getElementById("gameOver").style.display="none";
-      syncBodies();makeFruit();hud();lastTick=performance.now();
+
+    function getInterval() {
+      return Math.max(78,215-(snake.length-3)*4.2);
     }
-    function finish(){
-      ended=true;
-      document.getElementById("finalScore").textContent=`Você coletou ${score} ${score===1?"fruta":"frutas"} nesta jornada.`;
-      document.getElementById("gameOver").style.display="flex";
+
+    function setDirection(x,y) {
+      if (ended) return;
+      started = true;
+      if (x === -direction.x && y === -direction.y) return;
+      if (x === -nextDirection.x && y === -nextDirection.y) return;
+      nextDirection = {x,y};
     }
-    function steerMouse(){
-      if(!mouseTarget||ended)return;
-      const h=snake[0],dx=mouseTarget.x-h.x,dz=mouseTarget.z-h.z;
-      if(Math.abs(dx)<1&&Math.abs(dz)<1)return;
-      const candidates=Math.abs(dx)>=Math.abs(dz)?[{x:Math.sign(dx),z:0},{x:0,z:Math.sign(dz)}]:[{x:0,z:Math.sign(dz)},{x:Math.sign(dx),z:0}];
-      for(const d of candidates){
-        if(!(d.x===-direction.x&&d.z===-direction.z)){setDirection(d.x,d.z);break}
+
+    function finish() {
+      ended = true;
+      document.getElementById("finalScore").textContent = `Você coletou ${score} ${score===1?"fruta":"frutas"} nesta jornada.`;
+      document.getElementById("gameOver").style.display = "flex";
+    }
+
+    function step() {
+      if (ended) return;
+      if (mouseTarget) {
+        const h = snake[0], dx = mouseTarget.x-h.x, dy = mouseTarget.y-h.y;
+        if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) {
+          const candidates = Math.abs(dx)>=Math.abs(dy)
+            ? [{x:Math.sign(dx),y:0},{x:0,y:Math.sign(dy)}]
+            : [{x:0,y:Math.sign(dy)},{x:Math.sign(dx),y:0}];
+          for (const d of candidates) {
+            if (!(d.x===-direction.x && d.y===-direction.y)) { setDirection(d.x,d.y); break; }
+          }
+        }
       }
-    }
-    function step(){
-      if(ended)return;
-      steerMouse();direction={...nextDirection};
-      const headPos={x:snake[0].x+direction.x,z:snake[0].z+direction.z};
-      if(headPos.x<0||headPos.x>=COLS||headPos.z<0||headPos.z>=ROWS){finish();return}
-      const ate=headPos.x===fruitData.x&&headPos.z===fruitData.z;
-      const body=ate?snake:snake.slice(0,-1);
-      if(body.some(p=>p.x===headPos.x&&p.z===headPos.z)){finish();return}
-      previousSnake=snake.map(p=>({...p}));
-      snake.unshift(headPos);
-      if(ate){score++;makeFruit();hud()}else snake.pop();
-      syncBodies();
+      direction = {...nextDirection};
+      const head = {x:snake[0].x+direction.x,y:snake[0].y+direction.y};
+      if (head.x<0 || head.x>=COLS || head.y<0 || head.y>=ROWS) { finish(); return; }
+      const ate = head.x===fruit.x && head.y===fruit.y;
+      const body = ate ? snake : snake.slice(0,-1);
+      if (body.some(p=>p.x===head.x&&p.y===head.y)) { finish(); return; }
+      snake.unshift(head);
+      if (ate) { score++; placeFruit(); updateHud(); } else snake.pop();
     }
 
     window.addEventListener("keydown",e=>{
       const k=e.key.toLowerCase();
-      if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();
+      if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)) e.preventDefault();
       if(k==="b"){reset();return}
-      if(k==="a"){paletteIndex=(paletteIndex+1)%palette.length;snakeMat.color.setHex(palette[paletteIndex]);return}
+      if(k==="a"){changeColor();return}
       if(k==="arrowup"||k==="w")setDirection(0,-1);
       if(k==="arrowdown"||k==="s")setDirection(0,1);
-      if(k==="arrowleft"||k==="a")setDirection(-1,0);
+      if(k==="arrowleft")setDirection(-1,0);
       if(k==="arrowright"||k==="d")setDirection(1,0);
     });
 
-    const raycaster=new THREE.Raycaster(),mouseNdc=new THREE.Vector2(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),-.1),hit=new THREE.Vector3();
     canvas.addEventListener("pointermove",e=>{
-      if(e.pointerType==="mouse"&&e.pointerType&&hit){
-        const r=canvas.getBoundingClientRect();
-        mouseNdc.x=((e.clientX-r.left)/r.width)*2-1;
-        mouseNdc.y=-((e.clientY-r.top)/r.height)*2+1;
-        raycaster.setFromCamera(mouseNdc,camera);
-        if(raycaster.ray.intersectPlane(plane,hit)){
-          const gx=Math.round(hit.x/CELL+(COLS-1)/2),gz=Math.round(hit.z/CELL+(ROWS-1)/2);
-          if(gx>=0&&gx<COLS&&gz>=0&&gz<ROWS)mouseTarget={x:gx,z:gz};
-        }
-      }
+      if(e.pointerType!=="mouse"||ended)return;
+      const r=canvas.getBoundingClientRect();
+      const gw=r.width/COLS,gh=r.height/ROWS;
+      mouseTarget={x:Math.floor((e.clientX-r.left)/gw),y:Math.floor((e.clientY-r.top)/gh)};
     });
     canvas.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")swipeStart={x:e.clientX,y:e.clientY}});
     canvas.addEventListener("pointerup",e=>{
@@ -293,44 +222,92 @@ GAME_HTML = r"""<!DOCTYPE html>
       if(Math.max(Math.abs(dx),Math.abs(dy))<16)return;
       if(Math.abs(dx)>Math.abs(dy))setDirection(dx>0?1:-1,0);else setDirection(0,dy>0?1:-1);
     });
-    function bind(id,x,z){document.getElementById(id).addEventListener("pointerdown",e=>{e.preventDefault();setDirection(x,z)})}
+
+    function bind(id,x,y){document.getElementById(id).addEventListener("pointerdown",e=>{e.preventDefault();setDirection(x,y)})}
     bind("up",0,-1);bind("down",0,1);bind("left",-1,0);bind("right",1,0);
+    function changeColor(){paletteIndex=(paletteIndex+1)%palette.length;snakeColor=palette[paletteIndex]}
+    document.getElementById("colorBtn").addEventListener("click",changeColor);
     document.getElementById("restartBtn").addEventListener("click",reset);
     document.getElementById("restartOverlay").addEventListener("click",reset);
-    document.getElementById("colorBtn").addEventListener("click",()=>{paletteIndex=(paletteIndex+1)%palette.length;snakeMat.color.setHex(palette[paletteIndex])});
 
-    function resize(){
-      const w=Math.max(300,canvas.clientWidth),h=Math.max(220,canvas.clientHeight);
-      renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
-    }
-    new ResizeObserver(resize).observe(canvas);resize();
-    function render(now,alpha){
-      const from=previousSnake[0]||snake[0],to=snake[0];
-      const a=world(from),b=world(to);
-      head.position.set(THREE.MathUtils.lerp(a.x,b.x,alpha),.56+Math.sin(now*.006)*.025,THREE.MathUtils.lerp(a.z,b.z,alpha));
-      head.rotation.y=direction.x===1?Math.PI/2:direction.x===-1?-Math.PI/2:direction.z===-1?Math.PI:0;
-      for(let i=1;i<snake.length;i++){
-        const f=previousSnake[i]||previousSnake[previousSnake.length-1]||snake[i],t=snake[i];
-        const af=world(f),bt=world(t),mesh=bodyMeshes[i-1];
-        mesh.position.set(THREE.MathUtils.lerp(af.x,bt.x,alpha),.49+Math.sin(now*.006-i*.45)*.018,THREE.MathUtils.lerp(af.z,bt.z,alpha));
-        const taper=Math.max(.72,1-i*.006);mesh.scale.set(taper,.78*taper,taper);
+    function draw(now) {
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      const cw=w/COLS,ch=h/ROWS;
+      ctx.clearRect(0,0,w,h);
+      const bg=ctx.createLinearGradient(0,0,w,h);
+      bg.addColorStop(0,"#173b4b");bg.addColorStop(1,"#0a1b28");
+      ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+      ctx.save();
+      ctx.globalAlpha=.38;
+      for(const s of stars){ctx.fillStyle=`rgba(180,232,220,${s.a})`;ctx.beginPath();ctx.arc(s.x*w,s.y*h,s.r,0,Math.PI*2);ctx.fill()}
+      ctx.restore();
+
+      for(let y=0;y<ROWS;y++){
+        for(let x=0;x<COLS;x++){
+          ctx.fillStyle=(x+y)%2?"#244657":"#1b394a";
+          ctx.fillRect(x*cw+1,y*ch+1,cw-2,ch-2);
+        }
       }
-      if(fruitGroup){fruitGroup.rotation.y=now*.0009;fruitGroup.position.y=.72+Math.sin(now*.0035)*.10;if(fruitLight)fruitLight.intensity=2.8+Math.sin(now*.005)*.65}
-      renderer.render(scene,camera);
+
+      ctx.strokeStyle="#d6bd8270";ctx.lineWidth=3;
+      ctx.strokeRect(cw*.5,ch*.5,w-cw,h-ch);
+
+      const fx=(fruit.x+.5)*cw,fy=(fruit.y+.5)*ch;
+      ctx.save();
+      ctx.translate(fx,fy+Math.sin(now*.005)*2);
+      ctx.shadowColor="#ff6379";ctx.shadowBlur=16;
+      ctx.fillStyle="#ff6379";ctx.beginPath();ctx.arc(0,2,Math.min(cw,ch)*.28,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#75c985";ctx.beginPath();ctx.ellipse(5,-Math.min(cw,ch)*.29,5,10,-.5,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+
+      snake.forEach((p,i)=>{
+        const x=(p.x+.5)*cw,y=(p.y+.5)*ch;
+        const radius=Math.min(cw,ch)*(i===0?.38:.34);
+        ctx.save();
+        if(i===0){
+          const spriteSize=Math.min(cw,ch)*1.7;
+          ctx.translate(x,y);
+          ctx.rotate(Math.atan2(direction.y,direction.x)-Math.PI/2);
+          if(character.complete){
+            ctx.drawImage(character,-spriteSize/2,-spriteSize/2,spriteSize,spriteSize);
+          }else{
+            ctx.fillStyle=snakeColor;
+            ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.fill();
+          }
+        }else{
+          ctx.shadowColor=snakeColor;ctx.shadowBlur=5;
+          ctx.fillStyle=snakeColor;
+          ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+          ctx.shadowBlur=0;
+          ctx.strokeStyle="rgba(255,255,255,.22)";ctx.lineWidth=2;ctx.stroke();
+        }
+        ctx.restore();
+      });
     }
-    function animate(now){
+
+    function animate(now) {
+      if(started&&!ended&&now-lastStep>=getInterval()){step();lastStep=now}
+      draw(now);
       requestAnimationFrame(animate);
-      if(!ended&&now-lastTick>=interval()){step();lastTick=now}
-      render(now,ended?1:Math.min(1,(now-lastTick)/interval()));
     }
-    reset();requestAnimationFrame(animate);
+
+    resize();reset();requestAnimationFrame(animate);
   </script>
 </body>
 </html>"""
 
+with open("/root/assets/paimon.png", "rb") as character_file:
+    character_base64 = base64.b64encode(character_file.read()).decode("ascii")
+
+GAME_HTML = GAME_HTML.replace(
+    "__CHARACTER_DATA_URI__",
+    "data:image/png;base64," + character_base64,
+)
+
 components.html(GAME_HTML, height=940, scrolling=False)
 
-st.markdown(
-    "<div style='text-align:center;color:#91bcb7;font:10px Georgia,serif;letter-spacing:.13em;padding:0 0 8px'>UMA PEQUENA AVENTURA EM UM JARDIM ENCANTADO</div>",
-    unsafe_allow_html=True,
-)
+st.markdown("""
+<div style="text-align:center;color:#91bcb7;font:10px Georgia,serif;letter-spacing:.13em;padding:0 0 8px">
+UMA PEQUENA AVENTURA EM UM JARDIM ENCANTADO
+</div>
+""", unsafe_allow_html=True)
