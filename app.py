@@ -1,60 +1,49 @@
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js';
-
-// ------------------------------------------------------------
-// Cena 3D real com Three.js (WebGL)
-// ------------------------------------------------------------
-const canvas = document.getElementById('scene');
-const errorBox = document.getElementById('webglError');
-const COLS = 18, ROWS = 14, CELL = 1.0;
-const halfW = (COLS - 1) * CELL / 2;
-const halfD = (ROWS - 1) * CELL / 2;
-const GOLD = 0xe8cc8c;
-
-let renderer;
-try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-} catch (err) {
-  errorBox.style.display = 'block';
-  throw err;
+    mesh.position.set(THREE.MathUtils.lerp(a.x,b.x,alpha), 0.49 + Math.sin(now*0.006 - i*0.45)*0.018, THREE.MathUtils.lerp(a.z,b.z,alpha));
+    const taper = Math.max(0.72, 1 - i * 0.006);
+    mesh.scale.set(taper, 0.78*taper, taper);
+  }
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+function renderScene(now, alpha) {
+  renderSnake(alpha, now);
+  if (fruitGroup) {
+    fruitGroup.rotation.y = now * 0.0009;
+    fruitGroup.position.y = 0.72 + Math.sin(now * 0.0035) * 0.10;
+    if (fruitLight) fruitLight.intensity = 2.8 + Math.sin(now * 0.005) * 0.65;
+  }
+  crystals.forEach((c, i) => { c.rotation.y = now * 0.0005 + i; c.position.y = 0.82 + Math.sin(now*0.0018+i)*0.12; });
+  particles.rotation.y = Math.sin(now * 0.00015) * 0.08;
+  renderer.render(scene, camera);
+}
+function resize() {
+  const w = Math.max(300, canvas.clientWidth);
+  const h = Math.max(220, canvas.clientHeight);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+const resizeObserver = new ResizeObserver(resize);
+resizeObserver.observe(canvas);
+resize();
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b2231);
-scene.fog = new THREE.Fog(0x0b2231, 24, 48);
+function animate(now) {
+  requestAnimationFrame(animate);
+  if (!gameOver && now - lastTick >= getInterval()) {
+    gameStep();
+    lastTick = now;
+  }
+  const alpha = gameOver ? 1 : Math.min(1, (now - lastTick) / getInterval());
+  renderScene(now, alpha);
+}
 
-const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-camera.position.set(0, 16, 14);
-camera.lookAt(0, 0, 0);
+resetGame();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>'''
 
-scene.add(new THREE.HemisphereLight(0xc9f3ef, 0x172638, 1.65));
-const keyLight = new THREE.DirectionalLight(0xffe6b5, 2.6);
-keyLight.position.set(-8, 17, 10);
-keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(1024, 1024);
-keyLight.shadow.camera.left = -14;
-keyLight.shadow.camera.right = 14;
-keyLight.shadow.camera.top = 13;
-keyLight.shadow.camera.bottom = -13;
-keyLight.shadow.bias = -0.0003;
-scene.add(keyLight);
-const aquaLight = new THREE.PointLight(0x55d9d0, 28, 22);
-aquaLight.position.set(7, 5, -5);
-scene.add(aquaLight);
-const warmLight = new THREE.PointLight(0xf2bd76, 18, 18);
-warmLight.position.set(-7, 4, 6);
-scene.add(warmLight);
+components.html(GAME_HTML, height=990, scrolling=False)
 
-const materials = {
-  floor: new THREE.MeshStandardMaterial({ color: 0x102b3a, roughness: 0.88, metalness: 0.22 }),
-  tileA: new THREE.MeshStandardMaterial({ color: 0x254657, roughness: 0.72, metalness: 0.25 }),
-  tileB: new THREE.MeshStandardMaterial({ color: 0x1b394a, roughness: 0.76, metalness: 0.2 }),
-  gold: new THREE.MeshStandardMaterial({ color: 0xc9a762, metalness: 0.75, roughness: 0.28 }),
-  rail: new THREE.MeshStandardMaterial({ color: 0x284b58, metalness: 0.58, roughness: 0.38 }),
-};
+st.markdown(
+    "<div style='text-align:center;color:#91bcb7;font:10px Georgia,serif;letter-spacing:.13em;padding:0 0 8px;'>UMA PEQUENA AVENTURA EM UM JARDIM ENCANTADO</div>",
+    unsafe_allow_html=True,
+)
