@@ -98,13 +98,14 @@ GAME_HTML = r"""<!DOCTYPE html>
           <button class="right" id="right">▶</button>
         </div>
       </div>
-      <div class="hint">DESLIZE O DEDO OU USE AS SETAS NO CELULAR · MOUSE GUIA A COBRINHA<br>TECLADO: SETAS / WASD · A: TROCAR COR · B: REINICIAR</div>
+      <div class="hint">TOQUE NAS SETAS OU DESLIZE · NO COMPUTADOR, CLIQUE NA PISTA E USE AS SETAS / WASD<br>C: TROCAR COR · B: REINICIAR</div>
     </div>
   </div>
 
   <script>
     const canvas = document.getElementById("scene");
     const ctx = canvas.getContext("2d");
+    canvas.tabIndex = 0;
     const COLS = 18, ROWS = 14;
     const palette = ["#62d5ae","#70bce9","#e88bb9","#e9bf70","#b59aee","#73d8d8","#e8d77b"];
     let paletteIndex = 0, snakeColor = palette[0];
@@ -153,18 +154,19 @@ GAME_HTML = r"""<!DOCTYPE html>
       const interval = getInterval();
       document.getElementById("score").textContent = score;
       document.getElementById("fruitCount").textContent = score;
-      document.getElementById("speed").textContent = (215/interval).toFixed(1)+"×";
+      document.getElementById("speed").textContent = (250/interval).toFixed(1)+"×";
     }
 
     function getInterval() {
-      return Math.max(78,215-(snake.length-3)*4.2);
+      return Math.max(115,250-(snake.length-3)*3.5);
     }
 
-    function setDirection(x,y) {
+    function setDirection(x,y,fromMouse=false) {
       if (ended) return;
-      started = true;
+      if (!fromMouse) mouseTarget = null;
       if (x === -direction.x && y === -direction.y) return;
       if (x === -nextDirection.x && y === -nextDirection.y) return;
+      started = true;
       nextDirection = {x,y};
     }
 
@@ -183,7 +185,7 @@ GAME_HTML = r"""<!DOCTYPE html>
             ? [{x:Math.sign(dx),y:0},{x:0,y:Math.sign(dy)}]
             : [{x:0,y:Math.sign(dy)},{x:Math.sign(dx),y:0}];
           for (const d of candidates) {
-            if (!(d.x===-direction.x && d.y===-direction.y)) { setDirection(d.x,d.y); break; }
+            if (!(d.x===-direction.x && d.y===-direction.y)) { setDirection(d.x,d.y,true); break; }
           }
         }
       }
@@ -201,20 +203,24 @@ GAME_HTML = r"""<!DOCTYPE html>
       const k=e.key.toLowerCase();
       if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)) e.preventDefault();
       if(k==="b"){reset();return}
-      if(k==="a"){changeColor();return}
+      if(k==="c"){changeColor();return}
       if(k==="arrowup"||k==="w")setDirection(0,-1);
       if(k==="arrowdown"||k==="s")setDirection(0,1);
-      if(k==="arrowleft")setDirection(-1,0);
+      if(k==="arrowleft"||k==="a")setDirection(-1,0);
       if(k==="arrowright"||k==="d")setDirection(1,0);
     });
 
+    canvas.addEventListener("pointerdown",e=>{
+      canvas.focus({preventScroll:true});
+      if(e.pointerType==="touch")swipeStart={x:e.clientX,y:e.clientY};
+    });
     canvas.addEventListener("pointermove",e=>{
       if(e.pointerType!=="mouse"||ended)return;
       const r=canvas.getBoundingClientRect();
       const gw=r.width/COLS,gh=r.height/ROWS;
       mouseTarget={x:Math.floor((e.clientX-r.left)/gw),y:Math.floor((e.clientY-r.top)/gh)};
     });
-    canvas.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")swipeStart={x:e.clientX,y:e.clientY}});
+    canvas.addEventListener("pointerleave",()=>{mouseTarget=null});
     canvas.addEventListener("pointerup",e=>{
       if(e.pointerType!=="touch"||!swipeStart)return;
       const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;
